@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import skyBg from '../assets/sky_bg.jpg';
 import collegeLogo from '../assets/kk-wagh-logo.png';
 
 export default function LoginPage() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('student');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleEmailChange = (e) => {
     setEmail(e.target.value);
@@ -15,18 +18,72 @@ export default function LoginPage() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handlePasswordChange = (e) => {
+    setPassword(e.target.value);
+    if (error) {
+      setError('');
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (isLoading) return;
 
     // Frontend validation: Check if email ends with @kkwagh.edu.in
     const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail) {
+      setError('Please enter your college email.');
+      return;
+    }
+
     if (!trimmedEmail.endsWith('@kkwagh.edu.in')) {
       setError('Please use your official college email.');
       return;
     }
 
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
     setError('');
-    // Frontend-only state for now (no backend / API call as instructed)
+    setIsLoading(true);
+
+    try {
+      const response = await fetch('http://localhost:5000/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          password: password,
+          role: activeTab,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Login failed. Please try again.');
+      }
+
+      // Store JWT token and user info in localStorage
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.user));
+
+      // Navigate based on user role
+      if (data.user?.role === 'coordinator') {
+        navigate('/coordinator/dashboard');
+      } else {
+        navigate('/student/dashboard');
+      }
+    } catch (err) {
+      setError(err.message || 'An error occurred during login. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -54,7 +111,10 @@ export default function LoginPage() {
         <div className="flex w-full border-b-2 border-[#ddd] mb-[20px]">
           <button
             type="button"
-            onClick={() => setActiveTab('student')}
+            onClick={() => {
+              setActiveTab('student');
+              if (error) setError('');
+            }}
             className={`flex-1 pb-2 text-[14px] font-semibold cursor-pointer transition-all duration-200 text-center bg-transparent relative z-10 -mb-[2px] border-b-[3px] ${
               activeTab === 'student'
                 ? 'text-[#1e3c72] border-[#ffcc00]'
@@ -65,7 +125,10 @@ export default function LoginPage() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('coordinator')}
+            onClick={() => {
+              setActiveTab('coordinator');
+              if (error) setError('');
+            }}
             className={`flex-1 pb-2 text-[14px] font-semibold cursor-pointer transition-all duration-200 text-center bg-transparent relative z-10 -mb-[2px] border-b-[3px] ${
               activeTab === 'coordinator'
                 ? 'text-[#1e3c72] border-[#ffcc00]'
@@ -92,7 +155,8 @@ export default function LoginPage() {
               value={email}
               onChange={handleEmailChange}
               placeholder="Enter your college email"
-              className="w-full p-[10px] border border-[#ccc] rounded-[8px] text-[14px] text-[#333] bg-white focus:outline-none focus:border-[#2a5298] transition-colors box-border"
+              disabled={isLoading}
+              className="w-full p-[10px] border border-[#ccc] rounded-[8px] text-[14px] text-[#333] bg-white focus:outline-none focus:border-[#2a5298] transition-colors box-border disabled:bg-gray-100 disabled:cursor-not-allowed"
               required
             />
             {error && (
@@ -114,9 +178,10 @@ export default function LoginPage() {
               id="password"
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={handlePasswordChange}
               placeholder="Enter your password"
-              className="w-full p-[10px] border border-[#ccc] rounded-[8px] text-[14px] text-[#333] bg-white focus:outline-none focus:border-[#2a5298] transition-colors box-border"
+              disabled={isLoading}
+              className="w-full p-[10px] border border-[#ccc] rounded-[8px] text-[14px] text-[#333] bg-white focus:outline-none focus:border-[#2a5298] transition-colors box-border disabled:bg-gray-100 disabled:cursor-not-allowed"
               required
             />
           </div>
@@ -124,9 +189,12 @@ export default function LoginPage() {
           {/* Login Button */}
           <button
             type="submit"
-            className="w-full py-[10px] bg-[#2a5298] hover:bg-[#1e3c72] text-white font-semibold text-[14px] rounded-[8px] cursor-pointer transition-colors duration-200 border-none"
+            disabled={isLoading}
+            className={`w-full py-[10px] bg-[#2a5298] hover:bg-[#1e3c72] text-white font-semibold text-[14px] rounded-[8px] transition-colors duration-200 border-none ${
+              isLoading ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'
+            }`}
           >
-            Login
+            {isLoading ? 'Logging in...' : 'Login'}
           </button>
         </form>
 
